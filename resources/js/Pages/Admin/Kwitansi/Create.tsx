@@ -14,6 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import {
 	Table,
@@ -69,6 +76,8 @@ interface Peserta {
 interface Props {
 	peserta: Peserta;
 }
+
+const JENIS_PEMBAYARAN = ["Seragam", "Daftar Ulang"];
 
 export default function Create({ peserta }: Props) {
 	const { data, setData, post, processing, errors, reset } = useForm({
@@ -134,15 +143,21 @@ export default function Create({ peserta }: Props) {
 							<div className="gap-4 grid grid-cols-1 md:grid-cols-2">
 								<div className="space-y-2">
 									<Label htmlFor="jenis_pembayaran">Jenis Pembayaran</Label>
-									<Input
-										id="jenis_pembayaran"
+									<Select
 										value={data.jenis_pembayaran}
-										onChange={(e) =>
-											setData("jenis_pembayaran", e.target.value)
-										}
-										placeholder="Contoh: Daftar Ulang, Seragam"
-										required
-									/>
+										onValueChange={(value) => setData("jenis_pembayaran", value)}
+									>
+										<SelectTrigger id="jenis_pembayaran" className="w-full">
+											<SelectValue placeholder="Pilih jenis pembayaran" />
+										</SelectTrigger>
+										<SelectContent>
+											{JENIS_PEMBAYARAN.map((jenis) => (
+												<SelectItem key={jenis} value={jenis}>
+													{jenis}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
 									{errors.jenis_pembayaran && (
 										<span className="text-destructive text-sm">
 											{errors.jenis_pembayaran}
