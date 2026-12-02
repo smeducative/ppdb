@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdatePpdbSettingRequest;
 use App\Models\PpdbSetting;
+use Illuminate\Http\RedirectResponse;
 
 class PpdbSettingController extends Controller
 {
@@ -14,9 +15,9 @@ class PpdbSettingController extends Controller
         return inertia('Admin/Settings/Ppdb', compact('setting'));
     }
 
-    public function setBatasAkhir(UpdatePpdbSettingRequest $request)
+    public function setBatasAkhir(UpdatePpdbSettingRequest $request): RedirectResponse
     {
-        $request->validated();
+        $validated = $request->validated();
 
         $batas = PpdbSetting::latest()->first();
 
@@ -25,12 +26,17 @@ class PpdbSettingController extends Controller
             $batas = PpdbSetting::create(['body' => []]);
         }
 
+        $existingBody = is_array($batas->body) ? $batas->body : [];
+
+        // Merge, don't drop: keep any other keys already stored in body.
         $batas->update([
-            'body' => [
-                'batas_akhir_ppdb' => $request->input('batas_akhir_ppdb'),
-                'no_surat' => $request->input('no_surat'),
-                'hasil_seleksi' => $request->input('hasil_seleksi'),
-            ],
+            'body' => array_merge($existingBody, [
+                'batas_akhir_ppdb' => $validated['batas_akhir_ppdb'],
+                'no_surat' => $validated['no_surat'],
+                'hasil_seleksi' => $validated['hasil_seleksi'],
+                'tahun_ajaran' => $validated['tahun_ajaran'],
+                'periode_pendaftaran_mulai' => $validated['periode_pendaftaran_mulai'] ?? null,
+            ]),
         ]);
 
         session()->flash('success', 'Pengaturan PPDB telah di ubah');
