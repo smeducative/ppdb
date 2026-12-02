@@ -102,7 +102,7 @@
 
     <p style="margin-top: 18px;">
         Berdasarkan hasil ujian seleksi Penerimaan Peserta Didik Baru SMK Diponegoro TA.
-        {{ now()->year }}/{{ now()->addYear()->year }} dinyatakan :
+        {{ \App\Models\PpdbSetting::tahunAjaran() }} dinyatakan :
     </p>
     <div class="text-center" style="font-size: 20px; border: 2px solid black; padding: 14px;">
         <strong class="d-block">
