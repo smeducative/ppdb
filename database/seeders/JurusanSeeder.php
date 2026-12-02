@@ -10,10 +10,8 @@ class JurusanSeeder extends Seeder
 {
     /**
      * Run the database seeds.
-     *
-     * @return void
      */
-    public function run()
+    public function run(): void
     {
         $data = [
             [
@@ -39,7 +37,9 @@ class JurusanSeeder extends Seeder
             'body' => json_encode([
                 'batas_akhir_ppdb' => now(),
                 'no_surat' => '247/Pan.PPDB/2021',
-                'hasil_akhir' => now(),
+                'hasil_seleksi' => now(),
+                'tahun_ajaran' => '2027/2028',
+                'periode_pendaftaran_mulai' => '',
             ]),
         ];
 
