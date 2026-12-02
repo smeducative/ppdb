@@ -24,7 +24,7 @@ interface PpdbSetting {
 }
 
 interface Props {
-	setting: PpdbSetting;
+	setting: PpdbSetting | null;
 }
 
 export default function Ppdb({ setting }: Props) {
@@ -88,7 +88,9 @@ export default function Ppdb({ setting }: Props) {
 										Tanggal Mulai Pendaftaran
 									</strong>
 									<span className="text-sm">
-										{formatDate(data.periode_pendaftaran_mulai || "")}
+										{data.periode_pendaftaran_mulai
+											? formatDate(data.periode_pendaftaran_mulai)
+											: "-"}
 									</span>
 								</div>
 								<div>

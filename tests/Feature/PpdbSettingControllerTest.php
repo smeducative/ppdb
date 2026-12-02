@@ -81,6 +81,31 @@ class PpdbSettingControllerTest extends TestCase
         $this->assertNull($body['periode_pendaftaran_mulai'] ?? null);
     }
 
+    public function test_periode_pendaftaran_mulai_empty_string_is_converted_to_null(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        PpdbSetting::factory()->create(['body' => []]);
+
+        $response = $this->put(route('ppdb.set.batas.akhir'), self::VALID_PAYLOAD);
+
+        $response->assertSessionHasNoErrors();
+
+        $this->assertNull(PpdbSetting::latest()->first()->body['periode_pendaftaran_mulai']);
+    }
+
+    public function test_periode_pendaftaran_mulai_rejects_non_d_m_y_format(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        PpdbSetting::factory()->create(['body' => []]);
+
+        $payload = self::VALID_PAYLOAD;
+        $payload['periode_pendaftaran_mulai'] = '2027-01-01';
+
+        $this->put(route('ppdb.set.batas.akhir'), $payload)->assertSessionHasErrors('periode_pendaftaran_mulai');
+    }
+
     public function test_periode_pendaftaran_mulai_accepts_string_value(): void
     {
         $this->actingAs(User::factory()->create());

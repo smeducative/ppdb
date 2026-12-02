@@ -27,7 +27,7 @@ class UpdatePpdbSettingRequest extends FormRequest
             'no_surat' => ['required'],
             'hasil_seleksi' => ['required'],
             'tahun_ajaran' => ['required', 'string'],
-            'periode_pendaftaran_mulai' => ['nullable', 'string'],
+            'periode_pendaftaran_mulai' => ['nullable', 'string', 'date_format:d-m-Y'],
         ];
     }
 }

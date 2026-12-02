@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdatePpdbSettingRequest;
 use App\Models\PpdbSetting;
 use Illuminate\Http\RedirectResponse;
+use Inertia\Response;
 
 class PpdbSettingController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         $setting = PpdbSetting::latest()->first();
 

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Carbon\Carbon;
-use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -24,7 +23,13 @@ class PpdbSetting extends Model
      */
     public static function tahunAjaran(): string
     {
-        $value = trim((string) (self::settingBody()['tahun_ajaran'] ?? ''));
+        $value = self::settingBody()['tahun_ajaran'] ?? '';
+
+        if (! is_string($value)) {
+            return self::TAHUN_AJARAN_DEFAULT;
+        }
+
+        $value = trim($value);
 
         if ($value === '') {
             return self::TAHUN_AJARAN_DEFAULT;
@@ -40,7 +45,11 @@ class PpdbSetting extends Model
     {
         $mulai = self::settingBody()['periode_pendaftaran_mulai'] ?? '';
 
-        return (string) $mulai;
+        if (! is_string($mulai)) {
+            return '';
+        }
+
+        return trim($mulai);
     }
 
     /**
@@ -90,7 +99,7 @@ class PpdbSetting extends Model
 
         try {
             return Carbon::parse($value);
-        } catch (InvalidFormatException) {
+        } catch (\Throwable) {
             return null;
         }
     }
