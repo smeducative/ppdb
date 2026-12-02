@@ -8,6 +8,8 @@ use App\Http\Requests\DocumentFilterRequest;
 use App\Http\Requests\StoreKwitansiRequest;
 use App\Models\Kwitansi;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 use PDF;
@@ -18,28 +20,31 @@ class KwitansiController extends Controller
     // show kwitansi
     public function showPesertaDiterima(DocumentFilterRequest $request)
     {
-        $tahun = $request->input('tahun', now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->input('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
         $jurusan = $request->input('jurusan');
         $search = $request->input('search');
 
         $pesertappdb = PesertaPPDB::with('jurusan', 'kwitansi')
             ->where('diterima', 1)
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->when($jurusan, fn ($q) => $q->whereJurusanId($jurusan))
             ->when($search, function ($query, $search) {
-                $query->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('no_pendaftaran', 'like', "%{$search}%")
-                    ->orWhere('asal_sekolah', 'like', "%{$search}%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('no_pendaftaran', 'like', "%{$search}%")
+                        ->orWhere('asal_sekolah', 'like', "%{$search}%");
+                });
             })
             ->latest()
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
 
-        $years = range(now()->year, now()->year - 5);
+        $years = TahunAjaranPeriode::options() ?: [$tahun];
 
-        $kwitansies = Kwitansi::whereHas('pesertaPpdb', function ($q) use ($tahun, $jurusan) {
+        $kwitansies = Kwitansi::whereHas('pesertaPpdb', function ($q) use ($periode, $jurusan) {
             $q->where('diterima', 1)
-                ->whereYear('created_at', $tahun)
+                ->inPeriode($periode)
                 ->when($jurusan, fn ($qr) => $qr->whereJurusanId($jurusan));
         })->whereNull('deleted_at')->get();
 
@@ -129,14 +134,14 @@ class KwitansiController extends Controller
      */
     public function rekapKwitansi(DocumentFilterRequest $request)
     {
-        $tahun = $request->input('tahun', now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->input('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
         $search = $request->input('search');
         $jenisPembayaranFilter = $request->input('jenis_pembayaran');
         $statusFilter = $request->input('status');
 
         $kwitansiesAll = Kwitansi::withTrashed()
-            ->has('pesertaPpdb')
-            ->whereYear('created_at', $tahun)
+            ->whereHas('pesertaPpdb', fn ($q) => $q->inPeriode($periode))
             ->get();
 
         $kwitansiesActive = $kwitansiesAll->filter(fn ($d) => is_null($d->deleted_at));
@@ -151,9 +156,8 @@ class KwitansiController extends Controller
             ]);
 
         $kwitansiesHistory = Kwitansi::withTrashed()
-            ->has('pesertaPpdb')
             ->with(['pesertaPpdb', 'penerima', 'deletedBy'])
-            ->whereYear('created_at', $tahun)
+            ->whereHas('pesertaPpdb', fn ($q) => $q->inPeriode($periode))
             ->when($search, function ($query, $search) {
                 $query->whereHas('pesertaPpdb', function ($q) use ($search) {
                     $q->where('nama_lengkap', 'like', "%{$search}%")
@@ -173,9 +177,10 @@ class KwitansiController extends Controller
             ->paginate($request->input('per_page', 50))
             ->withQueryString();
 
-        $years = range(now()->year, now()->year - 5);
+        $years = TahunAjaranPeriode::options() ?: [$tahun];
 
-        $allJenisPembayaran = Kwitansi::whereYear('created_at', $tahun)
+        $allJenisPembayaran = Kwitansi::query()
+            ->whereHas('pesertaPpdb', fn ($q) => $q->inPeriode($periode))
             ->pluck('jenis_pembayaran')
             ->map(fn ($item) => Str::title($item))
             ->unique()
@@ -190,11 +195,12 @@ class KwitansiController extends Controller
 
     public function cetakRekapDanaKwitansi(DocumentFilterRequest $request)
     {
-        $tahun = $request->input('tahun', now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->input('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
+        $tahunSlug = str_replace('/', '-', $tahun);
 
         $kwitansies = Kwitansi::withTrashed()
-            ->has('pesertaPpdb')
-            ->whereYear('created_at', $tahun)
+            ->whereHas('pesertaPpdb', fn ($q) => $q->inPeriode($periode))
             ->whereNull('deleted_at')
             ->latest()
             ->get();
@@ -207,20 +213,27 @@ class KwitansiController extends Controller
             return $item;
         })->groupBy('jenis_pembayaran');
 
-        return Excel::download(new RekapDanaKwitansiExport($danaKelola, $jenisPembayaran, $tahun), 'rekap-dana-kwitansi-ppdb-'.$tahun.'.xlsx');
+        return Excel::download(
+            new RekapDanaKwitansiExport($danaKelola, $jenisPembayaran, $periode ?? $tahun),
+            'rekap-dana-kwitansi-ppdb-'.$tahunSlug.'.xlsx'
+        );
     }
 
     public function cetakRekapRiwayatKwitansi(DocumentFilterRequest $request)
     {
-        $tahun = $request->input('tahun', now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->input('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
+        $tahunSlug = str_replace('/', '-', $tahun);
 
         $kwitansies = Kwitansi::withTrashed()
-            ->has('pesertaPpdb')
             ->with(['pesertaPpdb', 'penerima', 'deletedBy'])
-            ->whereYear('created_at', $tahun)
+            ->whereHas('pesertaPpdb', fn ($q) => $q->inPeriode($periode))
             ->latest()
             ->get();
 
-        return Excel::download(new RekapRiwayatKwitansiExport($kwitansies, $tahun), 'rekap-riwayat-kwitansi-ppdb-'.$tahun.'.xlsx');
+        return Excel::download(
+            new RekapRiwayatKwitansiExport($kwitansies, $periode ?? $tahun),
+            'rekap-riwayat-kwitansi-ppdb-'.$tahunSlug.'.xlsx'
+        );
     }
 }

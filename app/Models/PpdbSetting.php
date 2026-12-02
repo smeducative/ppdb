@@ -19,23 +19,46 @@ class PpdbSetting extends Model
     ];
 
     /**
-     * Tahun ajaran aktif dari setting; fallback '2027/2028'.
+     * Tahun ajaran aktif berbasis waktu atau dari setting; fallback '2027/2028'.
      */
     public static function tahunAjaran(): string
     {
+        $activeByTime = self::safeResolveActivePeriode();
         $value = self::settingBody()['tahun_ajaran'] ?? '';
 
-        if (! is_string($value)) {
-            return self::TAHUN_AJARAN_DEFAULT;
+        if (! is_string($value) || trim($value) === '') {
+            return $activeByTime?->nama ?? self::TAHUN_AJARAN_DEFAULT;
         }
 
-        $value = trim($value);
+        $trimmed = trim($value);
 
-        if ($value === '') {
-            return self::TAHUN_AJARAN_DEFAULT;
+        if ($activeByTime !== null && $trimmed !== $activeByTime->nama) {
+            $configuredPeriode = self::safeFindPeriodeByNama($trimmed);
+
+            if ($configuredPeriode !== null && $configuredPeriode->tanggal_selesai->lt(now()->startOfDay())) {
+                return $activeByTime->nama;
+            }
         }
 
-        return $value;
+        return $trimmed;
+    }
+
+    private static function safeResolveActivePeriode(): ?TahunAjaranPeriode
+    {
+        try {
+            return TahunAjaranPeriode::resolveForDate(now()) ?? TahunAjaranPeriode::active();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private static function safeFindPeriodeByNama(string $nama): ?TahunAjaranPeriode
+    {
+        try {
+            return TahunAjaranPeriode::query()->where('nama', $nama)->first();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

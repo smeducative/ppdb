@@ -4,6 +4,8 @@ namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -18,13 +20,13 @@ class SeragamExport implements FromCollection, ShouldAutoSize, WithCustomStartCe
 
     public $jurusan;
 
-    public $tahun;
+    public TahunAjaranPeriode|string|int|null $tahun;
 
     public $status;
 
     protected $index = 0;
 
-    public function __construct($jurusan, $tahun, $status = 'diterima')
+    public function __construct($jurusan, TahunAjaranPeriode|string|int|null $tahun = null, $status = 'diterima')
     {
         $this->jurusan = $jurusan;
         $this->tahun = $tahun;
@@ -33,7 +35,7 @@ class SeragamExport implements FromCollection, ShouldAutoSize, WithCustomStartCe
 
     public function exportTitle(): string
     {
-        return 'Data Ukuran Seragam Peserta PPDB Tahun '.$this->tahun;
+        return 'Data Ukuran Seragam Peserta PPDB TA '.$this->periodeLabel();
     }
 
     /**
@@ -45,7 +47,7 @@ class SeragamExport implements FromCollection, ShouldAutoSize, WithCustomStartCe
             ->when(! empty($this->jurusan), function ($query) {
                 return $query->where('jurusan_id', $this->jurusan);
             })
-            ->whereYear('created_at', $this->tahun)
+            ->inPeriode($this->resolvePeriode())
             ->when($this->status === 'sudah_du', function ($query) {
                 return $query->whereDiterima(1)->has('kwitansi');
             })
@@ -53,6 +55,30 @@ class SeragamExport implements FromCollection, ShouldAutoSize, WithCustomStartCe
                 return $query->whereDiterima(1);
             })
             ->get();
+    }
+
+    protected function resolvePeriode(): ?TahunAjaranPeriode
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun;
+        }
+
+        return TahunAjaranPeriode::resolveFilter($this->tahun);
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     public function headings(): array

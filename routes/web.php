@@ -28,6 +28,10 @@ use Illuminate\Support\Facades\Route;
 // redirect /pendaftaran to /register
 Route::redirect('/pendaftaran', '/register');
 
+if (app()->environment('testing')) {
+    Route::get('/inertia-test', fn () => inertia('Welcome'))->name('inertia.test');
+}
+
 Route::get('/', function () {
     return inertia('Landing', [
         'tahunAjaran' => PpdbSetting::tahunAjaran(),
@@ -56,6 +60,9 @@ Route::prefix('/dashboard')->middleware('auth')->group(function () {
     // ppdb setting
     Route::get('/setting/ppdb', [PpdbSettingController::class, 'index'])->name('ppdb.set.batas.akhir');
     Route::put('/setting/ppdb', [PpdbSettingController::class, 'setBatasAkhir'])->name('ppdb.set.batas.akhir');
+    Route::post('/setting/ppdb/periode', [PpdbSettingController::class, 'storePeriode'])->name('ppdb.periode.store');
+    Route::put('/setting/ppdb/periode/{periode}', [PpdbSettingController::class, 'updatePeriode'])->name('ppdb.periode.update');
+    Route::delete('/setting/ppdb/periode/{periode}', [PpdbSettingController::class, 'destroyPeriode'])->name('ppdb.periode.destroy');
 
     Route::get('/', [AdminController::class, 'dashboard'])->name('dashboard');
 

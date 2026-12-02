@@ -56,8 +56,8 @@ interface Props {
 		last_page: number;
 		total: number;
 	};
-	tahun: number;
-	years: number[];
+	tahun: string | number;
+	years: (string | number)[];
 	jurusan: string | null;
 }
 
@@ -197,10 +197,11 @@ export default function ListBelumDaftarUlang({
 
 			<div className="space-y-6">
 				<div className="flex flex-col justify-between gap-4 sm:flex-row">
-					<div className="w-full sm:w-1/4">
+					<div className="flex items-center gap-2">
+						<span className="text-sm text-muted-foreground">Tahun Ajaran:</span>
 						<Select value={String(tahun)} onValueChange={handleYearChange}>
-							<SelectTrigger>
-								<SelectValue placeholder="Pilih Tahun" />
+							<SelectTrigger className="w-[140px]">
+								<SelectValue placeholder="Pilih Tahun Ajaran" />
 							</SelectTrigger>
 							<SelectContent>
 								{years.map((y) => (

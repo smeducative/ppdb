@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -15,13 +17,13 @@ class RekapSekolahExport implements FromCollection, ShouldAutoSize, WithCustomSt
 {
     use StyledExcelExport;
 
-    public $tahun;
+    public TahunAjaranPeriode|string|int|null $tahun;
 
     public $pendaftarPerSekolah;
 
     protected $index = 0;
 
-    public function __construct($tahun, $pendaftarPerSekolah)
+    public function __construct(TahunAjaranPeriode|string|int|null $tahun, $pendaftarPerSekolah)
     {
         $this->tahun = $tahun;
         $this->pendaftarPerSekolah = $pendaftarPerSekolah;
@@ -29,7 +31,22 @@ class RekapSekolahExport implements FromCollection, ShouldAutoSize, WithCustomSt
 
     public function exportTitle(): string
     {
-        return 'Rekap Asal Sekolah Pendaftar PPDB Tahun '.$this->tahun;
+        return 'Rekap Asal Sekolah Pendaftar PPDB TA '.$this->periodeLabel();
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     /**

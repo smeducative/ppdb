@@ -65,6 +65,7 @@ export function AppSidebar() {
 	const { isMobile, setOpenMobile } = useSidebar();
 	const user = props.auth?.user;
 	const tahun = props.tahun || new Date().getFullYear();
+	const startYear = Number.parseInt(String(tahun).split("/")[0], 10);
 
 	// Close sidebar on mobile when navigating
 	useEffect(() => {
@@ -77,7 +78,7 @@ export function AppSidebar() {
 
 	const visibleJurusan = jurusanItems.filter((j) => {
 		if (j.id === 2) {
-			return Number(tahun) < 2025;
+			return !Number.isNaN(startYear) && startYear < 2025;
 		}
 		return true;
 	});

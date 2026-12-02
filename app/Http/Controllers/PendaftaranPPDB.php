@@ -9,18 +9,21 @@ use App\Http\Requests\UpdatePesertaStatusRequest;
 use App\Models\Jurusan;
 use App\Models\PesertaPPDB;
 use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
+use Inertia\Response;
 
 class PendaftaranPPDB extends Controller
 {
     private const int STATUS_DITOLAK = 2;
 
-    public function listPendaftar(DocumentFilterRequest $request)
+    public function listPendaftar(DocumentFilterRequest $request): Response
     {
-        $tahun = $request->input('tahun', now()->year);
+        [$periode, $tahun, $years] = $this->resolvePeriodeContext($request->input('tahun'));
         $search = $request->input('search');
 
-        $pesertappdb = PesertaPPDB::whereYear('created_at', $tahun)
+        $pesertappdb = PesertaPPDB::inPeriode($periode)
             ->with(['jurusan']) // Eager load relationships
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
@@ -33,17 +36,15 @@ class PendaftaranPPDB extends Controller
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
 
-        $years = range(now()->year, now()->year - 5);
-
         return inertia('Admin/Ppdb/ListPendaftar', compact('pesertappdb', 'tahun', 'years'));
     }
 
-    public function listPendaftarJurusan(DocumentFilterRequest $request, $jurusan)
+    public function listPendaftarJurusan(DocumentFilterRequest $request, $jurusan): Response
     {
-        $tahun = $request->input('tahun', now()->year);
+        [$periode, $tahun, $years] = $this->resolvePeriodeContext($request->input('tahun'));
         $search = $request->input('search');
 
-        $pesertappdb = PesertaPPDB::whereYear('created_at', $tahun)
+        $pesertappdb = PesertaPPDB::inPeriode($periode)
             ->with(['jurusan'])
             ->whereJurusanId($jurusan)
             ->when($search, function ($query, $search) {
@@ -56,8 +57,6 @@ class PendaftaranPPDB extends Controller
             ->latest()
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
-
-        $years = range(now()->year, now()->year - 5);
 
         return inertia('Admin/Ppdb/ListPendaftar', compact('pesertappdb', 'tahun', 'years', 'jurusan'));
     }
@@ -126,15 +125,15 @@ class PendaftaranPPDB extends Controller
 
     // show daftar ulang
 
-    public function listDaftarUlang(DocumentFilterRequest $request, $jurusan = null)
+    public function listDaftarUlang(DocumentFilterRequest $request, $jurusan = null): Response
     {
-        $tahun = $request->input('tahun', now()->year);
+        [$periode, $tahun, $years] = $this->resolvePeriodeContext($request->input('tahun'));
         $search = $request->input('search');
 
         $pesertappdb = PesertaPPDB::with('jurusan')
             ->has('kwitansi')
             ->when($jurusan, fn ($q) => $q->whereJurusanId($jurusan))
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('nama_lengkap', 'like', "%{$search}%")
@@ -146,20 +145,18 @@ class PendaftaranPPDB extends Controller
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
 
-        $years = range(now()->year, now()->year - 5);
-
         return inertia('Admin/Ppdb/ListDaftarUlang', compact('pesertappdb', 'tahun', 'years', 'jurusan'));
     }
 
-    public function listBelumDaftarUlang(DocumentFilterRequest $request, $jurusan = null)
+    public function listBelumDaftarUlang(DocumentFilterRequest $request, $jurusan = null): Response
     {
-        $tahun = $request->input('tahun', now()->year);
+        [$periode, $tahun, $years] = $this->resolvePeriodeContext($request->input('tahun'));
         $search = $request->input('search');
 
         $pesertappdb = PesertaPPDB::with('jurusan')
             ->doesntHave('kwitansi')
             ->when($jurusan, fn ($q) => $q->whereJurusanId($jurusan))
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->when($search, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('nama_lengkap', 'like', "%{$search}%")
@@ -170,8 +167,6 @@ class PendaftaranPPDB extends Controller
             ->latest()
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
-
-        $years = range(now()->year, now()->year - 5);
 
         return inertia('Admin/Ppdb/ListBelumDaftarUlang', compact('pesertappdb', 'tahun', 'years', 'jurusan'));
     }
@@ -198,7 +193,7 @@ class PendaftaranPPDB extends Controller
         ]);
     }
 
-    public function update(UpdatePendaftarRequest $request, $id)
+    public function update(UpdatePendaftarRequest $request, $id): RedirectResponse
     {
         $data = $request->validated();
 
@@ -207,7 +202,8 @@ class PendaftaranPPDB extends Controller
 
         // check apakah peserta memgubah jurusan
         if ($ppdb->jurusan_id != $jurusan->id) {
-            $data['no_pendaftaran'] = $jurusan->abbreviation.'-'.Str::padLeft($ppdb->no_urut, 3, 0).'-'.now()->format('m-y');
+            $suffix = $ppdb->created_at?->format('m-y') ?? now()->format('m-y');
+            $data['no_pendaftaran'] = $jurusan->abbreviation.'-'.Str::padLeft($ppdb->no_urut, 3, '0').'-'.$suffix;
 
             session()->flash('warning', 'Peserta memilih jurusan berbeda. Pastikan untuk mencetak kembali dokumen pendaftaran.');
         }
@@ -342,5 +338,23 @@ class PendaftaranPPDB extends Controller
         session()->flash('success', 'Peserta telah dihapus');
 
         return redirect()->route('ppdb.list.pendaftar');
+    }
+
+    /**
+     * Resolve periode aktif/terpilih dan daftar pilihan tahun ajaran untuk filter daftar peserta.
+     *
+     * @return array{0: ?TahunAjaranPeriode, 1: string, 2: list<string>}
+     */
+    private function resolvePeriodeContext(mixed $tahunInput): array
+    {
+        $periode = TahunAjaranPeriode::resolveFilter($tahunInput);
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
+        $years = TahunAjaranPeriode::options();
+
+        if ($years === []) {
+            $years = [$tahun];
+        }
+
+        return [$periode, $tahun, $years];
     }
 }

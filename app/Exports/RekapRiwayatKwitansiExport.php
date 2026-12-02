@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -21,9 +23,9 @@ class RekapRiwayatKwitansiExport implements FromCollection, ShouldAutoSize, With
 
     public $kwitansies;
 
-    public $tahun;
+    public TahunAjaranPeriode|string|int|null $tahun;
 
-    public function __construct($kwitansies, $tahun)
+    public function __construct($kwitansies, TahunAjaranPeriode|string|int|null $tahun = null)
     {
         $this->kwitansies = $kwitansies;
         $this->tahun = $tahun;
@@ -31,7 +33,22 @@ class RekapRiwayatKwitansiExport implements FromCollection, ShouldAutoSize, With
 
     public function exportTitle(): string
     {
-        return 'Rekap Riwayat Kwitansi PPDB Tahun '.$this->tahun;
+        return 'Rekap Riwayat Kwitansi PPDB TA '.$this->periodeLabel();
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     /**

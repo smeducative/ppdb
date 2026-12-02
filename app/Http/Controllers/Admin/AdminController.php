@@ -7,29 +7,71 @@ use App\Http\Requests\DocumentFilterRequest;
 use App\Http\Requests\UpdateProfileRequest;
 use App\Models\Jurusan;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Inertia\Response;
 
 class AdminController extends Controller
 {
-    public function dashboard(DocumentFilterRequest $request)
+    /**
+     * @var array<int, string>
+     */
+    private const array MONTHS_ID = [
+        1 => 'Jan',
+        2 => 'Feb',
+        3 => 'Mar',
+        4 => 'Apr',
+        5 => 'Mei',
+        6 => 'Jun',
+        7 => 'Jul',
+        8 => 'Agu',
+        9 => 'Sep',
+        10 => 'Okt',
+        11 => 'Nov',
+        12 => 'Des',
+    ];
+
+    public function dashboard(DocumentFilterRequest $request): Response
     {
-        $tahun = (int) ($request->validated('tahun') ?? now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->validated('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
+        $previousPeriode = $periode?->previousPeriode();
+        $lastYear = $previousPeriode?->nama ?? '';
+        $years = TahunAjaranPeriode::options();
 
-        $peserta = PesertaPPDB::select(DB::raw('jurusan_id, count(*) as c'))->whereYear('created_at', $tahun)->groupBy('jurusan_id')->get();
+        if ($years === []) {
+            $years = [$tahun];
+        }
 
-        $acc = PesertaPPDB::whereYear('created_at', $tahun);
+        $periodes = TahunAjaranPeriode::listForUi();
+        $monthsSequence = $periode ? $periode->monthsSequence() : [];
+        $monthsOrder = array_column($monthsSequence, 'label');
+
+        $peserta = PesertaPPDB::select(DB::raw('jurusan_id, count(*) as c'))
+            ->inPeriode($periode)
+            ->groupBy('jurusan_id')
+            ->get();
+
+        $acc = PesertaPPDB::inPeriode($periode);
 
         // if (!$acc->count()) {
         //     return abort(404);
         // }
 
         $penerimaan = [
-            'diterima' => $acc->where('diterima', 1)->count(),
-            'ditolak' => $acc->where('diterima', 2)->count(),
+            'diterima' => (clone $acc)->where('diterima', 1)->count(),
+            'ditolak' => (clone $acc)->where('diterima', 2)->count(),
         ];
 
-        $pesertadu = PesertaPPDB::has('kwitansi')->select(DB::raw('jurusan_id, count(*) as c'))->whereYear('created_at', $tahun)->groupBy('jurusan_id')->get();
+        $pesertadu = PesertaPPDB::has('kwitansi')
+            ->select(DB::raw('jurusan_id, count(*) as c'))
+            ->inPeriode($periode)
+            ->groupBy('jurusan_id')
+            ->get();
 
         // based on id
         // tjk = 1,  atph = 3,
@@ -58,20 +100,20 @@ class AdminController extends Controller
         ];
 
         $compare = Jurusan::with('pesertaPpdb:id,jurusan_id')->withCount([
-            'pesertaPpdb as l' => function ($query) use ($tahun) {
-                $query->whereYear('created_at', $tahun)->where('jenis_kelamin', 'l');
+            'pesertaPpdb as l' => function ($query) use ($periode): void {
+                $query->inPeriode($periode)->where('jenis_kelamin', 'l');
             },
-            'pesertaPpdb as p' => function ($query) use ($tahun) {
-                $query->whereYear('created_at', $tahun)->where('jenis_kelamin', 'p');
+            'pesertaPpdb as p' => function ($query) use ($periode): void {
+                $query->inPeriode($periode)->where('jenis_kelamin', 'p');
             },
         ])->orderBy('id')->get();
 
         $compareDu = Jurusan::withCount([
-            'pesertaPpdb as l' => function ($query) use ($tahun) {
-                $query->has('kwitansi')->whereYear('created_at', $tahun)->where('jenis_kelamin', 'l')->where('diterima', 1);
+            'pesertaPpdb as l' => function ($query) use ($periode): void {
+                $query->has('kwitansi')->inPeriode($periode)->where('jenis_kelamin', 'l')->where('diterima', 1);
             },
-            'pesertaPpdb as p' => function ($query) use ($tahun) {
-                $query->has('kwitansi')->whereYear('created_at', $tahun)->where('jenis_kelamin', 'p')->where('diterima', 1);
+            'pesertaPpdb as p' => function ($query) use ($periode): void {
+                $query->has('kwitansi')->inPeriode($periode)->where('jenis_kelamin', 'p')->where('diterima', 1);
             },
         ])->orderBy('id')->get();
 
@@ -85,109 +127,91 @@ class AdminController extends Controller
             'l' => collect($compareDu)->pluck('l'),
         ];
 
-        $lastYear = $tahun - 1;
+        $yearDiff = collect([
+            $tahun => $this->aggregateMonthlyByPeriode($periode, false),
+        ]);
 
-        // Perbandingan pendaftar bulanan per tahun sekarang dengan tahun sebelumnya
-        $yearDiff = PesertaPPDB::select(
-            DB::raw('YEAR(created_at) as tahun, MONTH(created_at) as bulan, count(*) as jumlah_pendaftar')
-        )
-            ->whereYear('created_at', '>=', $lastYear)
-            ->groupBy(DB::raw('YEAR(created_at), MONTH(created_at)'))
-            ->get();
-
-        // Perbandingan daftar ulang bulanan per tahun sekarang dengan tahun sebelumnya
-        $yearDiffDaftarUlang = PesertaPPDB::select(
-            DB::raw('YEAR(created_at) as tahun, MONTH(created_at) as bulan, count(*) as jumlah_daftar_ulang')
-        )
-            ->has('kwitansi')
-            ->whereYear('created_at', '>=', $lastYear)
-            ->groupBy(DB::raw('YEAR(created_at), MONTH(created_at)'))
-            ->get();
-
-        $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-
-        $yearDiff = $yearDiff->map(function ($item) use ($months) {
-            return [
-                'tahun' => $item->tahun,
-                'bulan' => $months[$item->bulan - 1],
-                'jumlah_pendaftar' => $item->jumlah_pendaftar,
-            ];
-        })->groupBy('tahun');
-
-        // If current year is not in the yearDiff, add it
-        if (! $yearDiff->has($tahun)) {
-            $yearDiff->put($tahun, collect());
+        if ($lastYear !== '' && $previousPeriode !== null) {
+            $yearDiff->put($lastYear, $this->aggregateMonthlyByPeriode($previousPeriode, false));
         }
 
-        $yearDiffDaftarUlang = $yearDiffDaftarUlang->map(function ($item) use ($months) {
-            return [
-                'tahun' => $item->tahun,
-                'bulan' => $months[$item->bulan - 1],
-                'jumlah_daftar_ulang' => $item->jumlah_daftar_ulang,
-            ];
-        })->groupBy('tahun');
+        $yearDiffDaftarUlang = collect([
+            $tahun => $this->aggregateMonthlyByPeriode($periode, true),
+        ]);
 
-        // If current year is not in the yearDiffDaftarUlang, add it
-        if (! $yearDiffDaftarUlang->has($tahun)) {
-            $yearDiffDaftarUlang->put($tahun, collect());
+        if ($lastYear !== '' && $previousPeriode !== null) {
+            $yearDiffDaftarUlang->put($lastYear, $this->aggregateMonthlyByPeriode($previousPeriode, true));
         }
 
-        // Daily registration trends for the current year
-        $dailyTrends = PesertaPPDB::select(
-            DB::raw('DATE(created_at) as tanggal, count(*) as jumlah')
-        )
-            ->whereYear('created_at', $tahun)
-            ->groupBy(DB::raw('DATE(created_at)'))
-            ->orderBy('tanggal')
+        $pesertaPeriode = PesertaPPDB::without('jurusan')
+            ->select(['id', 'created_at', 'jenis_kelamin', 'tanggal_lahir', 'kecamatan', 'kabupaten_kota'])
+            ->inPeriode($periode)
             ->get();
+
+        $dailyTrends = $pesertaPeriode
+            ->filter(fn (PesertaPPDB $item): bool => $item->created_at !== null)
+            ->groupBy(fn (PesertaPPDB $item): string => $item->created_at->format('Y-m-d'))
+            ->sortKeys()
+            ->map(fn (Collection $items, string $tanggal): array => [
+                'tanggal' => $tanggal,
+                'jumlah' => $items->count(),
+            ])
+            ->values();
 
         // Acceptance rates by major
         $acceptanceByMajor = Jurusan::withCount([
-            'pesertaPpdb as total' => function ($query) use ($tahun) {
-                $query->whereYear('created_at', $tahun);
+            'pesertaPpdb as total' => function ($query) use ($periode): void {
+                $query->inPeriode($periode);
             },
-            'pesertaPpdb as diterima' => function ($query) use ($tahun) {
-                $query->whereYear('created_at', $tahun)->where('diterima', 1);
+            'pesertaPpdb as diterima' => function ($query) use ($periode): void {
+                $query->inPeriode($periode)->where('diterima', 1);
             },
-            'pesertaPpdb as ditolak' => function ($query) use ($tahun) {
-                $query->whereYear('created_at', $tahun)->where('diterima', 2);
+            'pesertaPpdb as ditolak' => function ($query) use ($periode): void {
+                $query->inPeriode($periode)->where('diterima', 2);
             },
         ])->orderBy('id')->get();
 
-        // Gender distribution over time (monthly)
-        $genderOverTime = PesertaPPDB::select(
-            DB::raw('MONTH(created_at) as bulan, jenis_kelamin, count(*) as jumlah')
-        )
-            ->whereYear('created_at', $tahun)
-            ->groupBy(DB::raw('MONTH(created_at), jenis_kelamin'))
-            ->orderBy('bulan')
-            ->get()
-            ->groupBy('bulan')
-            ->map(function ($group) use ($months) {
+        $genderByMonth = $pesertaPeriode
+            ->filter(fn (PesertaPPDB $item): bool => $item->created_at !== null)
+            ->groupBy(fn (PesertaPPDB $item): string => $item->created_at->format('Y-m'));
+
+        $genderOverTime = $monthsSequence !== []
+            ? collect($monthsSequence)->map(function (array $month) use ($genderByMonth): array {
+                $group = $genderByMonth->get($month['key'], collect());
+
                 return [
-                    'bulan' => $months[$group->first()->bulan - 1],
-                    'laki' => $group->where('jenis_kelamin', 'l')->first()->jumlah ?? 0,
-                    'perempuan' => $group->where('jenis_kelamin', 'p')->first()->jumlah ?? 0,
+                    'bulan' => $month['label'],
+                    'laki' => $group->where('jenis_kelamin', 'l')->count(),
+                    'perempuan' => $group->where('jenis_kelamin', 'p')->count(),
                 ];
-            });
+            })->values()
+            : $genderByMonth->sortKeys()->map(function (Collection $group, string $ym): array {
+                $monthNumber = (int) substr($ym, 5, 2);
+
+                return [
+                    'bulan' => self::MONTHS_ID[$monthNumber] ?? $ym,
+                    'laki' => $group->where('jenis_kelamin', 'l')->count(),
+                    'perempuan' => $group->where('jenis_kelamin', 'p')->count(),
+                ];
+            })->values();
 
         // perbandingan per jumlah sekolah pendaftar
         $pendaftarPerSekolah = PesertaPPDB::select(DB::raw('asal_sekolah, count(asal_sekolah) as as_count'))
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->groupBy('asal_sekolah')
             ->orderByDesc('as_count')
             ->limit(10) // Limit to top 10 schools for the chart
             ->get();
 
         $pendaftarPerSekolahCount = PesertaPPDB::select(DB::raw('asal_sekolah, count(asal_sekolah) as as_count'))
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->groupBy('asal_sekolah')
             ->orderByDesc('as_count')
             ->get();
 
         $daftarUlangPerSekolah = PesertaPPDB::select(DB::raw('asal_sekolah, count(asal_sekolah) as as_count'))
             ->has('kwitansi')
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->groupBy('asal_sekolah')
             ->orderByDesc('as_count')
             ->limit(10) // Limit to top 10 schools for the chart
@@ -195,20 +219,18 @@ class AdminController extends Controller
 
         $daftarUlangPerSekolahCount = PesertaPPDB::select(DB::raw('asal_sekolah, count(asal_sekolah) as as_count'))
             ->has('kwitansi')
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->groupBy('asal_sekolah')
             ->orderByDesc('as_count')
             ->get();
 
-        $pendaftarPerDaerah = PesertaPPDB::select('kecamatan', 'kabupaten_kota')
-            ->whereYear('created_at', $tahun)
-            ->get()
-            ->map(fn ($item) => [
+        $pendaftarPerDaerah = $pesertaPeriode
+            ->map(fn (PesertaPPDB $item): array => [
                 'kecamatan' => $this->normalizeLocation($item->kecamatan),
                 'kabupaten_kota' => $this->normalizeLocation($item->kabupaten_kota),
             ])
-            ->groupBy(fn ($item) => $item['kecamatan'].'|'.$item['kabupaten_kota'])
-            ->map(fn ($items, $key) => [
+            ->groupBy(fn (array $item): string => $item['kecamatan'].'|'.$item['kabupaten_kota'])
+            ->map(fn (Collection $items): array => [
                 'kecamatan' => $items->first()['kecamatan'],
                 'kabupaten_kota' => $items->first()['kabupaten_kota'],
                 'as_count' => $items->count(),
@@ -217,13 +239,11 @@ class AdminController extends Controller
             ->take(10)
             ->values();
 
-        $umurStatsRaw = PesertaPPDB::select(
-            DB::raw('TIMESTAMPDIFF(YEAR, tanggal_lahir, created_at) as umur')
-        )
-            ->whereYear('created_at', $tahun)
-            ->whereNotNull('tanggal_lahir')
-            ->whereBetween(DB::raw('TIMESTAMPDIFF(YEAR, tanggal_lahir, created_at)'), [10, 30])
-            ->pluck('umur');
+        $umurStatsRaw = $pesertaPeriode
+            ->filter(fn (PesertaPPDB $item): bool => $item->tanggal_lahir !== null && $item->created_at !== null)
+            ->map(fn (PesertaPPDB $item): int => (int) $item->tanggal_lahir->diffInYears($item->created_at))
+            ->filter(fn (int $umur): bool => $umur >= 10 && $umur <= 30)
+            ->values();
 
         $umurStats = [
             'rata_rata' => $umurStatsRaw->isNotEmpty() ? round($umurStatsRaw->avg(), 1) : 0,
@@ -231,12 +251,12 @@ class AdminController extends Controller
             'maksimum' => $umurStatsRaw->isNotEmpty() ? $umurStatsRaw->max() : 0,
         ];
 
-        $totalPendaftar = PesertaPPDB::whereYear('created_at', $tahun)->count();
+        $totalPendaftar = $pesertaPeriode->count();
 
         $umurDistribusi = $umurStatsRaw
             ->countBy()
             ->sortKeys()
-            ->map(fn ($jumlah, $umur) => [
+            ->map(fn (int $jumlah, int|string $umur): array => [
                 'umur' => (int) $umur,
                 'jumlah' => $jumlah,
             ])
@@ -260,6 +280,9 @@ class AdminController extends Controller
             'yearDiffDaftarUlang',
             'tahun',
             'lastYear',
+            'years',
+            'periodes',
+            'monthsOrder',
             'dailyTrends',
             'acceptanceByMajor',
             'genderOverTime',
@@ -274,14 +297,14 @@ class AdminController extends Controller
         ));
     }
 
-    public function pengaturanAkun()
+    public function pengaturanAkun(): Response
     {
         $user = request()->user();
 
         return inertia('Admin/Profile', compact('user'));
     }
 
-    public function setAkun(UpdateProfileRequest $request)
+    public function setAkun(UpdateProfileRequest $request): RedirectResponse
     {
         $request->validated();
 
@@ -293,6 +316,34 @@ class AdminController extends Controller
         session()->flash('success', 'Data user dan password berhasil di ganti');
 
         return back();
+    }
+
+    /**
+     * Agregasi jumlah pendaftar atau daftar ulang per bulan dalam suatu periode.
+     *
+     * @return Collection<int, array<string, int|string>>
+     */
+    private function aggregateMonthlyByPeriode(?TahunAjaranPeriode $periode, bool $onlyDaftarUlang): Collection
+    {
+        $countKey = $onlyDaftarUlang ? 'jumlah_daftar_ulang' : 'jumlah_pendaftar';
+
+        return PesertaPPDB::without('jurusan')
+            ->select(['id', 'created_at'])
+            ->when($onlyDaftarUlang, fn ($query) => $query->has('kwitansi'))
+            ->inPeriode($periode)
+            ->get()
+            ->filter(fn (PesertaPPDB $item): bool => $item->created_at !== null)
+            ->groupBy(fn (PesertaPPDB $item): string => $item->created_at->format('Y-m'))
+            ->sortKeys()
+            ->map(function (Collection $items, string $ym) use ($countKey): array {
+                $monthNumber = (int) substr($ym, 5, 2);
+
+                return [
+                    'bulan' => self::MONTHS_ID[$monthNumber] ?? $ym,
+                    $countKey => $items->count(),
+                ];
+            })
+            ->values();
     }
 
     private function normalizeLocation(?string $value): string

@@ -1,40 +1,49 @@
 import { ExportStatusDialog } from "@/components/export-status-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Head, router } from "@inertiajs/react";
 import {
-    Cake,
-    Film,
-    Laptop,
-    Leaf,
-    Settings,
-    UserCheck,
-    Users,
-    UserX,
-    Wifi,
+	Cake,
+	Film,
+	Laptop,
+	Leaf,
+	Settings,
+	UserCheck,
+	Users,
+	UserX,
+	Wifi,
 } from "lucide-react";
 import {
-    Bar,
-    BarChart,
-    CartesianGrid,
-    Cell,
-    Legend,
-    Pie,
-    PieChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
+	Bar,
+	BarChart,
+	CartesianGrid,
+	Cell,
+	Legend,
+	Pie,
+	PieChart,
+	ResponsiveContainer,
+	Tooltip,
+	XAxis,
+	YAxis,
 } from "recharts";
+
+interface PeriodeItem {
+	id: number;
+	nama: string;
+	tanggal_mulai: string;
+	tanggal_selesai: string;
+	is_active: boolean;
+}
 
 interface DashboardProps {
 	count: Record<string, number>;
@@ -42,9 +51,9 @@ interface DashboardProps {
 	penerimaan: { diterima: number; ditolak: number };
 	compareSx: { l: number[]; p: number[] };
 	compareDx: { l: number[]; p: number[] };
-	yearDiff: Record<number, { bulan: string; jumlah_pendaftar: number }[]>;
+	yearDiff: Record<string, { bulan: string; jumlah_pendaftar: number }[]>;
 	yearDiffDaftarUlang: Record<
-		number,
+		string,
 		{ bulan: string; jumlah_daftar_ulang: number }[]
 	>;
 	pendaftarPerSekolah: { asal_sekolah: string; as_count: number }[];
@@ -62,14 +71,15 @@ interface DashboardProps {
 		maksimum: number;
 	};
 	umurDistribusi: { umur: number; jumlah: number }[];
-	genderOverTime: Record<
-		number,
-		{ bulan: string; laki: number; perempuan: number }
-	>;
+	genderOverTime:
+		| { bulan: string; laki: number; perempuan: number }[]
+		| Record<string | number, { bulan: string; laki: number; perempuan: number }>;
 	totalPendaftar: number;
-	tahun: number;
+	tahun: string;
 	lastYear: string;
-	oldestYear: number;
+	years?: string[];
+	periodes?: PeriodeItem[];
+	monthsOrder?: string[];
 }
 
 const COLORS = [
@@ -81,6 +91,36 @@ const COLORS = [
 	"#6f42c1",
 ];
 const JURUSAN_LABELS = ["TKJ", "AT", "BCF", "TSM", "TKR", "ACP"];
+const DEFAULT_MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"Mei",
+	"Jun",
+	"Jul",
+	"Agu",
+	"Sep",
+	"Okt",
+	"Nov",
+	"Des",
+];
+
+function formatPeriodDate(dateString: string): string {
+	if (!dateString) return "-";
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateString);
+	if (!match) return dateString;
+	const date = new Date(
+		Number(match[1]),
+		Number(match[2]) - 1,
+		Number(match[3]),
+	);
+	return date.toLocaleDateString("id-ID", {
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+	});
+}
 
 export default function Dashboard({
 	count,
@@ -101,14 +141,12 @@ export default function Dashboard({
 	totalPendaftar,
 	tahun,
 	lastYear,
-	oldestYear,
+	years,
+	periodes,
+	monthsOrder,
 }: DashboardProps) {
-	// Generate year options from current year down to oldest year
-	const currentYear = new Date().getFullYear();
-	const yearOptions: number[] = [];
-	for (let i = currentYear; i >= oldestYear; i--) {
-		yearOptions.push(i);
-	}
+	const yearOptions = years && years.length > 0 ? years : [tahun];
+	const selectedPeriode = periodes?.find((p) => p.nama === String(tahun));
 
 	// Handle year change
 	const handleYearChange = (value: string) => {
@@ -150,57 +188,52 @@ export default function Dashboard({
 	}));
 
 	// Transform yearDiff for Recharts
-	const months = [
-		"Jan",
-		"Feb",
-		"Mar",
-		"Apr",
-		"Mei",
-		"Jun",
-		"Jul",
-		"Agu",
-		"Sep",
-		"Okt",
-		"Nov",
-		"Des",
-	];
+	const months =
+		monthsOrder && monthsOrder.length > 0 ? monthsOrder : DEFAULT_MONTHS;
 
 	const yearDiffData = months.map((month) => {
-		const currentYearData = yearDiff[tahun]?.find((d) => d.bulan === month);
-		const lastYearData = yearDiff[Number(lastYear)]?.find(
-			(d) => d.bulan === month,
-		);
+		const currentYearData = yearDiff?.[tahun]?.find((d) => d.bulan === month);
+		const lastYearData = lastYear
+			? yearDiff?.[lastYear]?.find((d) => d.bulan === month)
+			: undefined;
 
-		return {
+		const row: Record<string, string | number> = {
 			name: month,
-			[`${tahun}`]: currentYearData?.jumlah_pendaftar || 0,
-			[`${lastYear}`]: lastYearData?.jumlah_pendaftar || 0,
+			[tahun]: currentYearData?.jumlah_pendaftar || 0,
 		};
+		if (lastYear) {
+			row[lastYear] = lastYearData?.jumlah_pendaftar || 0;
+		}
+		return row;
 	});
 
 	const yearDiffDuData = months.map((month) => {
-		const currentYearData = yearDiffDaftarUlang[tahun]?.find(
+		const currentYearData = yearDiffDaftarUlang?.[tahun]?.find(
 			(d) => d.bulan === month,
 		);
-		const lastYearData = yearDiffDaftarUlang[Number(lastYear)]?.find(
-			(d) => d.bulan === month,
-		);
+		const lastYearData = lastYear
+			? yearDiffDaftarUlang?.[lastYear]?.find((d) => d.bulan === month)
+			: undefined;
 
-		return {
+		const row: Record<string, string | number> = {
 			name: month,
-			[`${tahun}`]: currentYearData?.jumlah_daftar_ulang || 0,
-			[`${lastYear}`]: lastYearData?.jumlah_daftar_ulang || 0,
+			[tahun]: currentYearData?.jumlah_daftar_ulang || 0,
 		};
+		if (lastYear) {
+			row[lastYear] = lastYearData?.jumlah_daftar_ulang || 0;
+		}
+		return row;
 	});
 
 	// Transform genderOverTime for Recharts (stacked bar)
-	const genderOverTimeData = Object.values(genderOverTime || {}).map(
-		(item) => ({
-			name: item.bulan,
-			Laki: item.laki,
-			Perempuan: item.perempuan,
-		}),
-	);
+	const genderOverTimeList = Array.isArray(genderOverTime)
+		? genderOverTime
+		: Object.values(genderOverTime || {});
+	const genderOverTimeData = genderOverTimeList.map((item) => ({
+		name: item.bulan,
+		Laki: item.laki,
+		Perempuan: item.perempuan,
+	}));
 
 	// Transform top schools data for bar chart
 	const topSchoolsData = (pendaftarPerSekolah || []).map((item) => ({
@@ -256,16 +289,28 @@ export default function Dashboard({
 			<div className="space-y-6">
 				{/* Header with Year Filter */}
 				<div className="flex flex-wrap justify-between items-center gap-4">
-					<h1 className="font-bold text-2xl">Dashboard</h1>
+					<div>
+						<h1 className="font-bold text-2xl">Dashboard</h1>
+						{selectedPeriode && (
+							<div className="flex flex-wrap items-center gap-2 mt-1 text-sm text-muted-foreground">
+								<span>
+									Periode {selectedPeriode.nama}:{" "}
+									{formatPeriodDate(selectedPeriode.tanggal_mulai)} -{" "}
+									{formatPeriodDate(selectedPeriode.tanggal_selesai)}
+								</span>
+								{selectedPeriode.is_active && <Badge>Aktif</Badge>}
+							</div>
+						)}
+					</div>
 					<div className="flex items-center gap-2">
-						<Label htmlFor="year-filter">Data Tahun:</Label>
-						<Select value={tahun.toString()} onValueChange={handleYearChange}>
-							<SelectTrigger className="w-[120px]" id="year-filter">
-								<SelectValue placeholder="Pilih Tahun" />
+						<Label htmlFor="year-filter">Periode / Tahun Ajaran:</Label>
+						<Select value={String(tahun)} onValueChange={handleYearChange}>
+							<SelectTrigger className="w-[150px]" id="year-filter">
+								<SelectValue placeholder="Pilih Periode" />
 							</SelectTrigger>
 							<SelectContent>
 								{yearOptions.map((year) => (
-									<SelectItem key={year} value={year.toString()}>
+									<SelectItem key={year} value={String(year)}>
 										{year}
 									</SelectItem>
 								))}
@@ -514,7 +559,7 @@ export default function Dashboard({
 						<Card>
 							<CardHeader>
 								<CardTitle>
-									Perbandingan Pendaftar Perbulan dengan Tahun Sebelumnya
+									Perbandingan Pendaftar Perbulan dengan Periode Sebelumnya
 								</CardTitle>
 							</CardHeader>
 							<CardContent className="px-1">
@@ -526,15 +571,17 @@ export default function Dashboard({
 										<Tooltip />
 										<Legend />
 										<Bar
-											dataKey={tahun.toString()}
+											dataKey={String(tahun)}
 											fill="rgba(54, 162, 235, 0.7)"
-											name={`Tahun ${tahun}`}
+											name={`TA ${tahun}`}
 										/>
-										<Bar
-											dataKey={lastYear}
-											fill="rgba(255, 99, 132, 0.7)"
-											name={`Tahun ${lastYear}`}
-										/>
+										{lastYear && (
+											<Bar
+												dataKey={lastYear}
+												fill="rgba(255, 99, 132, 0.7)"
+												name={`TA ${lastYear}`}
+											/>
+										)}
 									</BarChart>
 								</ResponsiveContainer>
 							</CardContent>
@@ -544,7 +591,7 @@ export default function Dashboard({
 						<Card>
 							<CardHeader>
 								<CardTitle>
-									Perbandingan Daftar Ulang Perbulan dengan Tahun Sebelumnya
+									Perbandingan Daftar Ulang Perbulan dengan Periode Sebelumnya
 								</CardTitle>
 							</CardHeader>
 							<CardContent className="px-1">
@@ -556,15 +603,17 @@ export default function Dashboard({
 										<Tooltip />
 										<Legend />
 										<Bar
-											dataKey={tahun.toString()}
+											dataKey={String(tahun)}
 											fill="rgba(54, 162, 235, 0.7)"
-											name={`Tahun ${tahun}`}
+											name={`TA ${tahun}`}
 										/>
-										<Bar
-											dataKey={lastYear}
-											fill="rgba(255, 99, 132, 0.7)"
-											name={`Tahun ${lastYear}`}
-										/>
+										{lastYear && (
+											<Bar
+												dataKey={lastYear}
+												fill="rgba(255, 99, 132, 0.7)"
+												name={`TA ${lastYear}`}
+											/>
+										)}
 									</BarChart>
 								</ResponsiveContainer>
 							</CardContent>

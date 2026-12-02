@@ -64,8 +64,8 @@ interface Props {
 		last_page: number;
 		total: number;
 	};
-	tahun: number;
-	years: number[];
+	tahun: string | number;
+	years: (string | number)[];
 	title: string;
 	printSingleRoute: string;
 	printAllRoute: string;
@@ -236,10 +236,11 @@ export default function Index({
 				</div>
 
 				<div className="flex sm:flex-row flex-col justify-between gap-4">
-					<div className="w-full sm:w-1/4">
+					<div className="flex items-center gap-2">
+						<span className="text-sm text-muted-foreground">Tahun Ajaran:</span>
 						<Select value={String(tahun)} onValueChange={handleYearChange}>
-							<SelectTrigger>
-								<SelectValue placeholder="Pilih Tahun" />
+							<SelectTrigger className="w-[140px]">
+								<SelectValue placeholder="Pilih Tahun Ajaran" />
 							</SelectTrigger>
 							<SelectContent>
 								{years.map((y) => (

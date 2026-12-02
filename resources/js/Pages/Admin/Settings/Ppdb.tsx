@@ -1,4 +1,15 @@
 import { AlertMessages } from "@/components/alert-messages";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Card,
@@ -8,9 +19,28 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@/components/ui/card";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Head, useForm, usePage } from "@inertiajs/react";
+import { Switch } from "@/components/ui/switch";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@/components/ui/table";
+import { Head, router, useForm, usePage } from "@inertiajs/react";
+import { Calendar, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 
 interface PpdbSetting {
 	id: number;
@@ -23,11 +53,41 @@ interface PpdbSetting {
 	};
 }
 
-interface Props {
-	setting: PpdbSetting | null;
+interface PeriodeItem {
+	id: number;
+	nama: string;
+	tanggal_mulai: string;
+	tanggal_selesai: string;
+	is_active: boolean;
 }
 
-export default function Ppdb({ setting }: Props) {
+interface Props {
+	setting: PpdbSetting | null;
+	periodes?: PeriodeItem[];
+	activePeriode?: string;
+}
+
+function formatPeriodDate(dateString: string): string {
+	if (!dateString) return "-";
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateString);
+	if (!match) return dateString;
+	const date = new Date(
+		Number(match[1]),
+		Number(match[2]) - 1,
+		Number(match[3]),
+	);
+	return date.toLocaleDateString("id-ID", {
+		day: "2-digit",
+		month: "short",
+		year: "numeric",
+	});
+}
+
+export default function Ppdb({
+	setting,
+	periodes = [],
+	activePeriode,
+}: Props) {
 	const { data, setData, put, processing, errors } = useForm({
 		batas_akhir_ppdb: setting?.body?.batas_akhir_ppdb || "",
 		no_surat: setting?.body?.no_surat || "",
@@ -36,9 +96,89 @@ export default function Ppdb({ setting }: Props) {
 		periode_pendaftaran_mulai: setting?.body?.periode_pendaftaran_mulai || "",
 	});
 
+	const [dialogOpen, setDialogOpen] = useState(false);
+	const [editingPeriode, setEditingPeriode] = useState<PeriodeItem | null>(
+		null,
+	);
+	const [periodeToDelete, setPeriodeToDelete] = useState<PeriodeItem | null>(
+		null,
+	);
+	const [deleting, setDeleting] = useState(false);
+
+	const periodeForm = useForm({
+		nama: "",
+		tanggal_mulai: "",
+		tanggal_selesai: "",
+		is_active: false as boolean,
+	});
+
 	const submit = (e: React.FormEvent) => {
 		e.preventDefault();
 		put(route("ppdb.set.batas.akhir"));
+	};
+
+	const openCreateDialog = () => {
+		setEditingPeriode(null);
+		periodeForm.clearErrors();
+		periodeForm.setData({
+			nama: "",
+			tanggal_mulai: "",
+			tanggal_selesai: "",
+			is_active: false,
+		});
+		setDialogOpen(true);
+	};
+
+	const openEditDialog = (periode: PeriodeItem) => {
+		setEditingPeriode(periode);
+		periodeForm.clearErrors();
+		periodeForm.setData({
+			nama: periode.nama,
+			tanggal_mulai: periode.tanggal_mulai,
+			tanggal_selesai: periode.tanggal_selesai,
+			is_active: periode.is_active,
+		});
+		setDialogOpen(true);
+	};
+
+	const submitPeriode = (e: React.FormEvent) => {
+		e.preventDefault();
+		if (editingPeriode) {
+			periodeForm.put(
+				route("ppdb.periode.update", { periode: editingPeriode.id }),
+				{
+					preserveScroll: true,
+					onSuccess: () => {
+						setDialogOpen(false);
+						setEditingPeriode(null);
+					},
+				},
+			);
+			return;
+		}
+
+		periodeForm.post(route("ppdb.periode.store"), {
+			preserveScroll: true,
+			onSuccess: () => {
+				setDialogOpen(false);
+				periodeForm.reset();
+			},
+		});
+	};
+
+	const confirmDeletePeriode = () => {
+		if (!periodeToDelete) return;
+		setDeleting(true);
+		router.delete(
+			route("ppdb.periode.destroy", { periode: periodeToDelete.id }),
+			{
+				preserveScroll: true,
+				onFinish: () => {
+					setDeleting(false);
+					setPeriodeToDelete(null);
+				},
+			},
+		);
 	};
 
 	const { flash } = usePage<any>().props;
@@ -209,7 +349,225 @@ export default function Ppdb({ setting }: Props) {
 						</CardFooter>
 					</form>
 				</Card>
+
+				<Card className="lg:min-w-3xl">
+					<CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+						<div>
+							<CardTitle className="flex items-center gap-2">
+								<Calendar className="size-5" />
+								Periode Tahun Ajaran
+							</CardTitle>
+							<CardDescription>
+								Kelola rentang tanggal untuk setiap periode tahun ajaran SPMB.
+								{activePeriode ? ` Periode aktif saat ini: ${activePeriode}.` : ""}
+							</CardDescription>
+						</div>
+						<Button type="button" onClick={openCreateDialog}>
+							<Plus className="size-4" />
+							Tambah Periode
+						</Button>
+					</CardHeader>
+					<CardContent>
+						<div className="border rounded-md overflow-x-auto">
+							<Table>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Tahun Ajaran</TableHead>
+										<TableHead>Tanggal Mulai</TableHead>
+										<TableHead>Tanggal Selesai</TableHead>
+										<TableHead>Status</TableHead>
+										<TableHead className="text-right">Aksi</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{periodes.length > 0 ? (
+										periodes.map((periode) => (
+											<TableRow key={periode.id}>
+												<TableCell className="font-medium">
+													{periode.nama}
+												</TableCell>
+												<TableCell>
+													{formatPeriodDate(periode.tanggal_mulai)}
+												</TableCell>
+												<TableCell>
+													{formatPeriodDate(periode.tanggal_selesai)}
+												</TableCell>
+												<TableCell>
+													{periode.is_active ? (
+														<Badge variant="default">Aktif</Badge>
+													) : (
+														<Badge variant="secondary">Nonaktif</Badge>
+													)}
+												</TableCell>
+												<TableCell className="text-right">
+													<div className="inline-flex items-center justify-end gap-2">
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															onClick={() => openEditDialog(periode)}
+														>
+															<Pencil className="size-3.5" />
+															Edit
+														</Button>
+														{!periode.is_active && (
+															<Button
+																type="button"
+																variant="destructive"
+																size="sm"
+																onClick={() => setPeriodeToDelete(periode)}
+															>
+																<Trash2 className="size-3.5" />
+																Hapus
+															</Button>
+														)}
+													</div>
+												</TableCell>
+											</TableRow>
+										))
+									) : (
+										<TableRow>
+											<TableCell
+												colSpan={5}
+												className="text-center text-muted-foreground py-6"
+											>
+												Belum ada periode tahun ajaran.
+											</TableCell>
+										</TableRow>
+									)}
+								</TableBody>
+							</Table>
+						</div>
+					</CardContent>
+				</Card>
 			</div>
+
+			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+				<DialogContent className="sm:max-w-[460px]">
+					<DialogHeader>
+						<DialogTitle>
+							{editingPeriode
+								? "Edit Periode Tahun Ajaran"
+								: "Tambah Periode Tahun Ajaran"}
+						</DialogTitle>
+						<DialogDescription>
+							Pastikan rentang tanggal tidak bertabrakan dengan periode lain.
+						</DialogDescription>
+					</DialogHeader>
+					<form onSubmit={submitPeriode} className="space-y-4">
+						<div className="space-y-2">
+							<Label htmlFor="periode_nama">Nama Tahun Ajaran</Label>
+							<Input
+								id="periode_nama"
+								value={periodeForm.data.nama}
+								onChange={(e) => periodeForm.setData("nama", e.target.value)}
+								placeholder="2027/2028"
+								required
+							/>
+							{periodeForm.errors.nama && (
+								<div className="text-destructive text-sm">
+									{periodeForm.errors.nama}
+								</div>
+							)}
+						</div>
+
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div className="space-y-2">
+								<Label htmlFor="periode_tanggal_mulai">Tanggal Mulai</Label>
+								<Input
+									id="periode_tanggal_mulai"
+									type="date"
+									value={periodeForm.data.tanggal_mulai}
+									onChange={(e) =>
+										periodeForm.setData("tanggal_mulai", e.target.value)
+									}
+									required
+								/>
+								{periodeForm.errors.tanggal_mulai && (
+									<div className="text-destructive text-sm">
+										{periodeForm.errors.tanggal_mulai}
+									</div>
+								)}
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="periode_tanggal_selesai">Tanggal Selesai</Label>
+								<Input
+									id="periode_tanggal_selesai"
+									type="date"
+									value={periodeForm.data.tanggal_selesai}
+									onChange={(e) =>
+										periodeForm.setData("tanggal_selesai", e.target.value)
+									}
+									required
+								/>
+								{periodeForm.errors.tanggal_selesai && (
+									<div className="text-destructive text-sm">
+										{periodeForm.errors.tanggal_selesai}
+									</div>
+								)}
+							</div>
+						</div>
+
+						<div className="flex items-center justify-between rounded-md border p-3">
+							<div className="space-y-0.5">
+								<Label htmlFor="periode_is_active">Jadikan Periode Aktif</Label>
+								<p className="text-xs text-muted-foreground">
+									Periode aktif digunakan sebagai default pendaftaran baru.
+								</p>
+							</div>
+							<Switch
+								id="periode_is_active"
+								checked={periodeForm.data.is_active}
+								onCheckedChange={(checked) =>
+									periodeForm.setData("is_active", checked)
+								}
+							/>
+						</div>
+
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setDialogOpen(false)}
+							>
+								Batal
+							</Button>
+							<Button type="submit" disabled={periodeForm.processing}>
+								{periodeForm.processing ? "Menyimpan..." : "Simpan"}
+							</Button>
+						</DialogFooter>
+					</form>
+				</DialogContent>
+			</Dialog>
+
+			<AlertDialog
+				open={periodeToDelete !== null}
+				onOpenChange={(open) => {
+					if (!open) setPeriodeToDelete(null);
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Hapus Periode Tahun Ajaran?</AlertDialogTitle>
+						<AlertDialogDescription>
+							Periode <strong>{periodeToDelete?.nama}</strong> akan dihapus
+							permanen. Tindakan ini hanya berhasil jika periode tidak sedang
+							digunakan oleh data peserta.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={deleting}>Batal</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={confirmDeletePeriode}
+							disabled={deleting}
+							className="bg-destructive text-white hover:bg-destructive/90"
+						>
+							{deleting ? "Menghapus..." : "Hapus"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</>
 	);
 }

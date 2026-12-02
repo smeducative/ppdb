@@ -22,7 +22,7 @@
 <!-- heading -->
 <div class="text-center">
     <strong style="font-weight: 900; font-size: 20px;">KARTU PENDAFTARAN SPMB TA
-        {{ $peserta->created_at->format('Y') . '/' . $peserta->created_at->addYear()->format('Y') }}</strong>
+        {{ $peserta->semester ?: \App\Models\PpdbSetting::tahunAjaran() }}</strong>
 </div>
 
 

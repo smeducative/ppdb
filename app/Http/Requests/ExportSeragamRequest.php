@@ -24,7 +24,7 @@ class ExportSeragamRequest extends FormRequest
     {
         return [
             'jurusan' => ['nullable', 'exists:jurusan,id'],
-            'tahun' => ['nullable', 'integer'],
+            'tahun' => ExportPesertaRequest::tahunRules(),
             'status' => ['nullable', 'in:diterima,sudah_du,semua'],
         ];
     }

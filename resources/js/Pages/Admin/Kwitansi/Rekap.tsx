@@ -81,8 +81,8 @@ interface Props {
 	kwitansiesHistory: PaginationData;
 	danaKelola: number;
 	jenisPembayaran: JenisPembayaran;
-	tahun: number;
-	years: number[];
+	tahun: string | number;
+	years: (string | number)[];
 	allJenisPembayaran: string[];
 	search: string | null;
 	jenisPembayaranFilter: string | null;
@@ -195,10 +195,10 @@ export default function Rekap({
 				<div className="flex flex-wrap justify-between items-center gap-4">
 					<h1 className="font-bold text-2xl">Rekap Kwitansi</h1>
 					<div className="flex items-center gap-2">
-						<span className="text-sm text-muted-foreground">Data Tahun:</span>
+						<span className="text-sm text-muted-foreground">Tahun Ajaran:</span>
 						<Select value={String(tahun)} onValueChange={handleYearChange}>
-							<SelectTrigger className="w-[120px]">
-								<SelectValue placeholder="Pilih Tahun" />
+							<SelectTrigger className="w-[140px]">
+								<SelectValue placeholder="Pilih Tahun Ajaran" />
 							</SelectTrigger>
 							<SelectContent>
 								{years.map((y) => (
@@ -274,7 +274,7 @@ export default function Rekap({
 						<CardTitle>Riwayat Kwitansi Terakhir</CardTitle>
 						<Button asChild variant="outline" size="sm">
 							<a
-								href={`${route("ppdb.rekap.kwitansi-riwayat")}?tahun=${tahun}`}
+								href={`${route("ppdb.rekap.kwitansi-riwayat")}?tahun=${encodeURIComponent(String(tahun))}`}
 								target="_blank"
 							>
 								Export .xlsx

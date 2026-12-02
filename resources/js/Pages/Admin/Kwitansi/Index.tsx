@@ -70,8 +70,8 @@ interface Props {
 		last_page: number;
 		total: number;
 	};
-	tahun: number;
-	years: number[];
+	tahun: string | number;
+	years: (string | number)[];
 	jurusan: string | null;
 	danaKelola: number;
 	jenisPembayaran: JenisPembayaran;
@@ -248,10 +248,10 @@ export default function Index({
 				<div className="flex flex-wrap justify-between items-center gap-4">
 					<h1 className="font-bold text-2xl">Dashboard Kwitansi</h1>
 					<div className="flex items-center gap-2">
-						<span className="text-sm text-muted-foreground">Data Tahun:</span>
+						<span className="text-sm text-muted-foreground">Tahun Ajaran:</span>
 						<Select value={String(tahun)} onValueChange={handleYearChange}>
-							<SelectTrigger className="w-[120px]">
-								<SelectValue placeholder="Pilih Tahun" />
+							<SelectTrigger className="w-[140px]">
+								<SelectValue placeholder="Pilih Tahun Ajaran" />
 							</SelectTrigger>
 							<SelectContent>
 								{years.map((y) => (

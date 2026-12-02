@@ -5,32 +5,43 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DocumentFilterRequest;
 use App\Http\Requests\UpdateUkuranSeragamRequest;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use App\Models\UkuranSeragam;
+use Illuminate\Http\RedirectResponse;
+use Inertia\Response;
 
 class UkuranSeragamController extends Controller
 {
-    public function showJurusanPeserta(DocumentFilterRequest $request, $jurusan = null)
+    public function showJurusanPeserta(DocumentFilterRequest $request, $jurusan = null): Response
     {
-        $tahun = $request->input('tahun', now()->year);
+        $periode = TahunAjaranPeriode::resolveFilter($request->input('tahun'));
+        $tahun = $periode?->nama ?? PpdbSetting::tahunAjaran();
+        $years = TahunAjaranPeriode::options();
+
+        if ($years === []) {
+            $years = [$tahun];
+        }
+
         $search = $request->input('search');
 
         $pesertappdb = PesertaPPDB::with(['jurusan', 'ukuranSeragam'])->where('diterima', 1)
             ->when($jurusan, fn ($q) => $q->whereJurusanId($jurusan))
-            ->whereYear('created_at', $tahun)
+            ->inPeriode($periode)
             ->when($search, function ($query, $search) {
-                $query->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('no_pendaftaran', 'like', "%{$search}%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('no_pendaftaran', 'like', "%{$search}%");
+                });
             })
             ->latest()
             ->paginate($request->input('per_page', 10))
             ->withQueryString();
 
-        $years = range(now()->year, now()->year - 5);
-
         return inertia('Admin/UkuranSeragam/Index', compact('pesertappdb', 'tahun', 'years', 'jurusan'));
     }
 
-    public function ubahUkuranSeragam(UpdateUkuranSeragamRequest $request)
+    public function ubahUkuranSeragam(UpdateUkuranSeragamRequest $request): RedirectResponse
     {
         $request->validated();
 

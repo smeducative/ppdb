@@ -4,6 +4,8 @@ namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -16,19 +18,19 @@ class BelumDaftarUlangExport implements FromCollection, ShouldAutoSize, WithCust
 {
     use StyledExcelExport;
 
-    protected $tahun;
+    protected TahunAjaranPeriode|string|int|null $tahun;
 
     protected $jurusan;
 
-    public function __construct($tahun = null, $jurusan = null)
+    public function __construct(TahunAjaranPeriode|string|int|null $tahun = null, $jurusan = null)
     {
-        $this->tahun = $tahun ?? now()->year;
+        $this->tahun = $tahun;
         $this->jurusan = $jurusan;
     }
 
     public function exportTitle(): string
     {
-        return 'Data Peserta Belum Daftar Ulang PPDB Tahun '.$this->tahun;
+        return 'Data Peserta Belum Daftar Ulang PPDB TA '.$this->periodeLabel();
     }
 
     /**
@@ -39,8 +41,32 @@ class BelumDaftarUlangExport implements FromCollection, ShouldAutoSize, WithCust
         return PesertaPPDB::with('jurusan')
             ->doesntHave('kwitansi')
             ->when($this->jurusan != null, fn ($q) => $q->whereJurusanId($this->jurusan))
-            ->whereYear('created_at', $this->tahun)
+            ->inPeriode($this->resolvePeriode())
             ->get();
+    }
+
+    protected function resolvePeriode(): ?TahunAjaranPeriode
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun;
+        }
+
+        return TahunAjaranPeriode::resolveFilter($this->tahun);
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     public function headings(): array

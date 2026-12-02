@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -19,7 +21,7 @@ class RekapDanaKwitansiExport implements FromCollection, ShouldAutoSize, WithCus
 
     public $jenisPembayaran;
 
-    public $tahun;
+    public TahunAjaranPeriode|string|int|null $tahun;
 
     protected $index = 0;
 
@@ -30,7 +32,7 @@ class RekapDanaKwitansiExport implements FromCollection, ShouldAutoSize, WithCus
      * @param  mixed  $jenisPembayaran
      * @return void
      */
-    public function __construct($danaKelola, $jenisPembayaran, $tahun)
+    public function __construct($danaKelola, $jenisPembayaran, TahunAjaranPeriode|string|int|null $tahun = null)
     {
         $this->danaKelola = $danaKelola;
         $this->jenisPembayaran = $jenisPembayaran;
@@ -39,7 +41,22 @@ class RekapDanaKwitansiExport implements FromCollection, ShouldAutoSize, WithCus
 
     public function exportTitle(): string
     {
-        return 'Rekap Dana Pembayaran PPDB Tahun '.$this->tahun;
+        return 'Rekap Dana Pembayaran PPDB TA '.$this->periodeLabel();
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     /**

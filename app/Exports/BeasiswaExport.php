@@ -3,6 +3,8 @@
 namespace App\Exports;
 
 use App\Exports\Concerns\StyledExcelExport;
+use App\Models\PpdbSetting;
+use App\Models\TahunAjaranPeriode;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -17,16 +19,34 @@ class BeasiswaExport implements FromCollection, ShouldAutoSize, WithCustomStartC
 
     public $pesertappdb;
 
+    public TahunAjaranPeriode|string|int|null $tahun;
+
     protected $index = 0;
 
-    public function __construct($pesertappdb)
+    public function __construct($pesertappdb, TahunAjaranPeriode|string|int|null $tahun = null)
     {
         $this->pesertappdb = $pesertappdb;
+        $this->tahun = $tahun;
     }
 
     public function exportTitle(): string
     {
-        return 'Data Penerima Beasiswa PPDB Tahun '.now()->year;
+        return 'Data Penerima Beasiswa PPDB TA '.$this->periodeLabel();
+    }
+
+    protected function periodeLabel(): string
+    {
+        if ($this->tahun instanceof TahunAjaranPeriode) {
+            return $this->tahun->nama;
+        }
+
+        $normalized = TahunAjaranPeriode::normalizeFilterInput($this->tahun);
+
+        if ($normalized !== null) {
+            return $normalized;
+        }
+
+        return TahunAjaranPeriode::resolveFilter()?->nama ?? PpdbSetting::tahunAjaran();
     }
 
     /**
