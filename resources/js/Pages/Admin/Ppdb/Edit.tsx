@@ -57,9 +57,10 @@ interface Peserta {
 interface Props {
 	jurusan: Jurusan[];
 	peserta: Peserta;
+	tahunAjaran: string;
 }
 
-export default function Edit({ jurusan, peserta }: Props) {
+export default function Edit({ jurusan, peserta, tahunAjaran }: Props) {
 	const jurusanOptions = jurusan.map((j) => ({
 		value: String(j.id),
 		label: j.nama,
@@ -137,6 +138,7 @@ export default function Edit({ jurusan, peserta }: Props) {
 					onDelete={handleDelete}
 					title="Edit Data Pendaftar"
 					description={`Mengedit data pendaftar: ${peserta.nama_lengkap}`}
+					tahunAjaran={tahunAjaran}
 				/>
 			</div>
 		</>

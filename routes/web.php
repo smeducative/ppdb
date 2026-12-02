@@ -11,6 +11,7 @@ use App\Http\Controllers\PpdbSettingController;
 use App\Http\Controllers\SuratController;
 use App\Http\Controllers\UkuranSeragamController;
 use App\Models\Jurusan;
+use App\Models\PpdbSetting;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,7 +29,10 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/pendaftaran', '/register');
 
 Route::get('/', function () {
-    return inertia('Landing');
+    return inertia('Landing', [
+        'tahunAjaran' => PpdbSetting::tahunAjaran(),
+        'periodePendaftaran' => PpdbSetting::periodePendaftaranLabel(),
+    ]);
 });
 Route::get('/register', function () {
     return inertia('Pendaftaran', [
@@ -36,6 +40,7 @@ Route::get('/register', function () {
             'value' => $j->id,
             'label' => $j->nama,
         ]),
+        'tahunAjaran' => PpdbSetting::tahunAjaran(),
     ]);
 })->name('ppdb.register');
 

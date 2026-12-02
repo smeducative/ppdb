@@ -8,9 +8,10 @@ interface Jurusan {
 
 interface Props {
 	jurusan: Jurusan[];
+	tahunAjaran: string;
 }
 
-export default function Create({ jurusan }: Props) {
+export default function Create({ jurusan, tahunAjaran }: Props) {
 	const jurusanOptions = jurusan.map((j) => ({
 		value: String(j.id),
 		label: j.nama,
@@ -27,6 +28,7 @@ export default function Create({ jurusan }: Props) {
 					submitUrl={route("ppdb.tambah.pendaftar")}
 					title="Tambah Pendaftar Baru"
 					description="Silahkan isi formulir pendaftaran peserta didik baru"
+					tahunAjaran={tahunAjaran}
 				/>
 			</div>
 		</>

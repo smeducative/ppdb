@@ -9,19 +9,32 @@ import { RegistrationFlow } from "@/components/registration-flow";
 import { ScholarshipSection } from "@/components/scholarship-section";
 import { Head } from "@inertiajs/react";
 
-export default function Home() {
+interface LandingProps {
+	tahunAjaran: string;
+	periodePendaftaran: string | null;
+}
+
+export default function Home({
+	tahunAjaran,
+	periodePendaftaran,
+}: LandingProps) {
 	return (
 		<main className="min-h-screen">
-			<Head title="SPMB SMK Diponegoro Karanganyar | Pendaftaran Siswa Baru 2026/2027" />
+			<Head
+				title={`SPMB SMK Diponegoro Karanganyar | Pendaftaran Siswa Baru ${tahunAjaran}`}
+			/>
 			<Navbar />
-			<HeroSection />
+			<HeroSection tahunAjaran={tahunAjaran} />
 			<RegistrationFlow />
 			<ProgramsSection />
 			<FacilitiesSection />
 			<ScholarshipSection />
 			<ExtracurricularSection />
-			<CTASection />
-			<Footer />
+			<CTASection
+				tahunAjaran={tahunAjaran}
+				periodePendaftaran={periodePendaftaran}
+			/>
+			<Footer tahunAjaran={tahunAjaran} />
 		</main>
 	);
 }

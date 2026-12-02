@@ -7,7 +7,13 @@ import { useEffect, useRef } from "react";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export function CTASection() {
+export function CTASection({
+	tahunAjaran,
+	periodePendaftaran,
+}: {
+	tahunAjaran: string;
+	periodePendaftaran?: string | null;
+}) {
 	const sectionRef = useRef<HTMLElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
 	const floatingRef = useRef<HTMLDivElement>(null);
@@ -71,8 +77,8 @@ export function CTASection() {
 
 				<p className="mx-auto mb-10 max-w-2xl text-primary-foreground/90 dark:text-primary-foreground/85 text-lg md:text-xl leading-relaxed">
 					Jangan lewatkan kesempatan untuk menjadi bagian dari keluarga besar
-					SMK Diponegoro Karanganyar. Pendaftaran tahun ajaran 2026/2027 telah
-					dibuka!
+					SMK Diponegoro Karanganyar. Pendaftaran tahun ajaran {tahunAjaran}{" "}
+					telah dibuka!
 				</p>
 
 				<div className="flex sm:flex-row flex-col justify-center gap-4 mb-12">
@@ -109,7 +115,7 @@ export function CTASection() {
 							Periode Pendaftaran
 						</p>
 						<p className="text-primary-foreground/80 dark:text-primary-foreground/75">
-							1 Januari - 30 Juni 2026
+							{periodePendaftaran ?? ''}
 						</p>
 					</div>
 				</div>

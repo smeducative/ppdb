@@ -35,7 +35,7 @@ class PpdbSettingControllerTest extends TestCase
             'batas_akhir_ppdb' => '30-06-2027',
             'no_surat' => '247/Pan.PPDB/2021',
             'hasil_seleksi' => '01-07-2027',
-            'tahun_ajaran' => '2026/2027',
+            'tahun_ajaran' => '2025/2026',
             'periode_pendaftaran_mulai' => '01-01-2027',
             'extra_key' => 'jangan dihapus',
         ]]);

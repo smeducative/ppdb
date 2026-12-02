@@ -85,6 +85,7 @@ interface RegistrationFormProps {
 	onDelete?: () => void;
 	title?: string;
 	description?: string;
+	tahunAjaran?: string;
 }
 
 const steps = [
@@ -187,6 +188,7 @@ export function RegistrationForm({
 	onDelete,
 	title,
 	description,
+	tahunAjaran = "2027/2028",
 }: RegistrationFormProps) {
 	const [currentStep, setCurrentStep] = useState(1);
 	const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
@@ -1584,7 +1586,7 @@ export function RegistrationForm({
 						</h1>
 						<p className="text-muted-foreground">
 							SPMB, Sistem Penerimaan Murid Baru SMK Diponegoro Karanganyar
-							Tahun Ajaran 2026/2027
+							Tahun Ajaran {tahunAjaran}
 						</p>
 					</div>
 
