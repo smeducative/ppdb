@@ -8,6 +8,7 @@ use App\Http\Requests\UpdatePendaftarRequest;
 use App\Http\Requests\UpdatePesertaStatusRequest;
 use App\Models\Jurusan;
 use App\Models\PesertaPPDB;
+use App\Models\PpdbSetting;
 use Illuminate\Support\Str;
 
 class PendaftaranPPDB extends Controller
@@ -65,7 +66,10 @@ class PendaftaranPPDB extends Controller
     {
         $jurusan = Jurusan::all();
 
-        return inertia('Admin/Ppdb/Create', compact('jurusan'));
+        return inertia('Admin/Ppdb/Create', [
+            'jurusan' => $jurusan,
+            'tahunAjaran' => PpdbSetting::tahunAjaran(),
+        ]);
     }
 
     public function submitPendaftar(StorePendaftarRequest $request)
@@ -187,7 +191,11 @@ class PendaftaranPPDB extends Controller
         $peserta = PesertaPPDB::findOrFail($id);
         $jurusan = Jurusan::all();
 
-        return inertia('Admin/Ppdb/Edit', compact('peserta', 'jurusan'));
+        return inertia('Admin/Ppdb/Edit', [
+            'peserta' => $peserta,
+            'jurusan' => $jurusan,
+            'tahunAjaran' => PpdbSetting::tahunAjaran(),
+        ]);
     }
 
     public function update(UpdatePendaftarRequest $request, $id)

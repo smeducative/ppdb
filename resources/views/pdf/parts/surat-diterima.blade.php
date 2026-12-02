@@ -9,8 +9,7 @@
             <strong class="d-block" style="font-size: 26px;">PANITIA PENERIMAAN PESERTA DIDIK BARU</strong>
             <strong class="d-block" style="font-size: 26px;">LEMBAGA PENDIDIKAN MA'ARIF NU KARANGANYAR</strong>
             <strong class="d-block" style="font-size: 24px;">SMK DIPONEGORO KARANGANYAR</strong>
-            <strong class="d-block" style="font-size: 24px;">TAHUN AJARAN
-                {{ now()->year }}/{{ now()->addYear()->year }}</strong>
+            <strong class="d-block" style="font-size: 24px;">TAHUN AJARAN {{ \App\Models\PpdbSetting::tahunAjaran() }}</strong>
             <span class="d-block" style="font-size: 18px;">Jl. Karanganyar Km. 1,5 Kayugeritan – Karanganyar
                 51182</span>
             <span style="font-size: 18px;">website: smkdiponegoropekalongan.sch.id e-mail:
@@ -103,7 +102,7 @@
 
     <p style="margin-top: 18px;">
         Berdasarkan hasil ujian seleksi Penerimaan Peserta Didik Baru SMK Diponegoro TA.
-        {{ now()->year }}/{{ now()->addYear()->year }} dinyatakan :
+        {{ \App\Models\PpdbSetting::tahunAjaran() }} dinyatakan :
     </p>
     <div class="text-center" style="font-size: 20px; border: 2px solid black; padding: 14px;">
         <strong class="d-block">

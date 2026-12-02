@@ -35,7 +35,7 @@ const programs = [
     { label: "Teknik Sepeda Motor", href: "#jurusan" },
 ];
 
-export function Footer() {
+export function Footer({ tahunAjaran }: { tahunAjaran: string }) {
 	const footerRef = useRef<HTMLElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
 
@@ -214,7 +214,7 @@ export function Footer() {
 							Cipta Dilindungi.
 						</p>
 						<p className="text-background/60 text-sm">
-							SPMB Tahun Ajaran {new Date().getFullYear()}/{new Date().getFullYear() + 1}
+							SPMB Tahun Ajaran {tahunAjaran}
 						</p>
 					</div>
 				</div>

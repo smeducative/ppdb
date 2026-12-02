@@ -7,7 +7,7 @@ import { useEffect, useRef } from "react";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export function HeroSection() {
+export function HeroSection({ tahunAjaran }: { tahunAjaran: string }) {
 	const sectionRef = useRef<HTMLElement>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const descRef = useRef<HTMLParagraphElement>(null);
@@ -100,7 +100,7 @@ export function HeroSection() {
 						SMK Diponegoro Karanganyar
 					</span>
 					<span className="block mt-3 font-semibold text-white/90 text-2xl sm:text-3xl md:text-4xl">
-						Tahun Ajaran 2026/2027
+						Tahun Ajaran {tahunAjaran}
 					</span>
 				</h1>
 

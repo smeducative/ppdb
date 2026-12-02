@@ -74,7 +74,7 @@
 <hr style="border: 2px solid black;">
 <div class="text-center">
     <strong style="font-weight: bolder; font-size: 22px;"> FORMULIR PENDAFTARAN PESERTA DIDIK BARU TAHUN AJARAN
-        {{ $peserta->created_at->format('Y') }} / {{ $peserta->created_at->addYear()->format('Y') }} </strong>
+        {{ $peserta->semester ?: \App\Models\PpdbSetting::tahunAjaran() }} </strong>
 </div>
 <hr style="border: 2px solid black;">
 

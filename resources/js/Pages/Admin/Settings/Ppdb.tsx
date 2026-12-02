@@ -18,11 +18,13 @@ interface PpdbSetting {
 		batas_akhir_ppdb: string;
 		no_surat: string;
 		hasil_seleksi: string;
+		tahun_ajaran?: string;
+		periode_pendaftaran_mulai?: string | null;
 	};
 }
 
 interface Props {
-	setting: PpdbSetting;
+	setting: PpdbSetting | null;
 }
 
 export default function Ppdb({ setting }: Props) {
@@ -30,6 +32,8 @@ export default function Ppdb({ setting }: Props) {
 		batas_akhir_ppdb: setting?.body?.batas_akhir_ppdb || "",
 		no_surat: setting?.body?.no_surat || "",
 		hasil_seleksi: setting?.body?.hasil_seleksi || "",
+		tahun_ajaran: setting?.body?.tahun_ajaran || "2027/2028",
+		periode_pendaftaran_mulai: setting?.body?.periode_pendaftaran_mulai || "",
 	});
 
 	const submit = (e: React.FormEvent) => {
@@ -66,12 +70,29 @@ export default function Ppdb({ setting }: Props) {
 					<CardHeader>
 						<CardTitle>Pengaturan SPMB</CardTitle>
 						<CardDescription>
-							Atur batas akhir pendaftaran, nomor surat, dan tanggal pengumuman.
+							Atur tahun ajaran, periode pendaftaran, batas akhir pendaftaran,
+							nomor surat, dan tanggal pengumuman.
 						</CardDescription>
 					</CardHeader>
 					<form onSubmit={submit}>
 						<CardContent className="space-y-4">
 							<div className="gap-4 grid grid-cols-2 bg-muted mb-4 p-4 rounded">
+								<div>
+									<strong className="block font-medium text-sm">
+										Tahun Ajaran
+									</strong>
+									<span className="text-sm">{data.tahun_ajaran || "-"}</span>
+								</div>
+								<div>
+									<strong className="block font-medium text-sm">
+										Tanggal Mulai Pendaftaran
+									</strong>
+									<span className="text-sm">
+										{data.periode_pendaftaran_mulai
+											? formatDate(data.periode_pendaftaran_mulai)
+											: "-"}
+									</span>
+								</div>
 								<div>
 									<strong className="block font-medium text-sm">
 										No. Surat
@@ -80,7 +101,7 @@ export default function Ppdb({ setting }: Props) {
 								</div>
 								<div>
 									<strong className="block font-medium text-sm">
-								Batas Akhir SPMB
+									Batas Akhir SPMB
 									</strong>
 									<span className="text-sm">
 										{data.batas_akhir_ppdb || "-"}
@@ -92,6 +113,41 @@ export default function Ppdb({ setting }: Props) {
 									</strong>
 									<span className="text-sm">{data.hasil_seleksi || "-"}</span>
 								</div>
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="tahun_ajaran">Tahun Ajaran</Label>
+								<Input
+									id="tahun_ajaran"
+									value={data.tahun_ajaran}
+									onChange={(e) => setData("tahun_ajaran", e.target.value)}
+									placeholder="2027/2028"
+									required
+								/>
+								{errors.tahun_ajaran && (
+									<div className="text-red-500 text-sm">
+										{errors.tahun_ajaran}
+									</div>
+								)}
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="periode_pendaftaran_mulai">
+									Tanggal Mulai Pendaftaran (dd-mm-yyyy)
+								</Label>
+								<Input
+									id="periode_pendaftaran_mulai"
+									value={data.periode_pendaftaran_mulai}
+									onChange={(e) =>
+										setData("periode_pendaftaran_mulai", e.target.value)
+									}
+									placeholder="dd-mm-yyyy"
+								/>
+								{errors.periode_pendaftaran_mulai && (
+									<div className="text-red-500 text-sm">
+										{errors.periode_pendaftaran_mulai}
+									</div>
+								)}
 							</div>
 
 							<div className="space-y-2">
