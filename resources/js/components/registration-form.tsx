@@ -959,7 +959,7 @@ export function RegistrationForm({
 					<SelectContent>
 						{Array.from(
 							{ length: 8 },
-							(_, i) => new Date().getFullYear() - i,
+							(_, i) => new Date().getFullYear() + 1 - i,
 						).map((year) => (
 							<SelectItem key={year} value={year.toString()}>
 								{year}
