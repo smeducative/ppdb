@@ -37,7 +37,7 @@ class PesertaPPDB extends Model
         static::creating(function ($model) {
             $model->id = Str::uuid();
             $model->no_urut = $model->getNoUrut($model->jurusan_id);
-            $model->semester = now()->year.'/'.now()->addYear()->year;
+            $model->semester = PpdbSetting::tahunAjaran();
 
             $jurusan = Jurusan::find($model->jurusan_id);
             $model->no_pendaftaran = $jurusan->abbreviation.'-'.Str::padLeft($model->no_urut, 3, 0).'-'.now()->format('m-y');
